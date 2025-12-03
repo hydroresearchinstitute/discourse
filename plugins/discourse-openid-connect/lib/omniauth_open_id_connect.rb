@@ -14,6 +14,8 @@ module OmniAuth
       end
       class SubVerifyError < StandardError
       end
+      class AccessDeniedError < StandardError
+      end
 
       option :scope, "openid"
       option :discovery, true
@@ -139,6 +141,8 @@ module OmniAuth
           fail!(:jwt_nonce_verify_failed, e)
         rescue SubVerifyError => e
           fail!(:openid_connect_sub_mismatch, e)
+        rescue AccessDeniedError => e
+          fail!(:hri_access_denied, e)
         end
       end
 
@@ -166,6 +170,12 @@ module OmniAuth
             if decoded["nonce"].nil? || decoded["nonce"].empty? ||
                  decoded["nonce"] != session.delete("omniauth.nonce")
               raise NonceVerifyError.new "JWT nonce is missing, or does not match"
+            end
+
+            if !decoded.key?("cognito:groups") || !decoded["cognito:groups"].include?("portal-access")
+              raise AccessDeniedError.new(
+                      "User is not allowed to access Discussion Board",
+                    )
             end
 
             verbose_log("Verified JWT\n\n#{decoded.to_yaml}")
